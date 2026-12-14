@@ -9,8 +9,8 @@ This is an unofficial Android port of [Aetherium3DS by deathbygin](https://githu
 ## Screenshots
 
 <p align="center">
-  <img src="media/android-title.png" width="46%" alt="Aetherium title screen with the four starting elements and the Begin button">
-  <img src="media/android-discovery.png" width="46%" alt="Steam discovered by combining Water and Fire, with a tutorial on earning Aether">
+  <img src="media/android-workspace.png" width="46%" alt="Fire selected on the Android workspace with eight elements and touch controls">
+  <img src="media/android-palette.png" width="46%" alt="Android element palette with search, sorting and the Fire details">
 </p>
 
 ## Play
