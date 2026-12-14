@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "palpage.h"
 
 #include <math.h>
@@ -34,12 +35,12 @@ static const GameState* s_game;
 static Palette* s_pal;
 static bool s_open;
 static CodexSort s_sort = SORT_FOUND;
-static char s_query[PALETTE_QUERY_MAX + 1];
+static char s_query[TEXT_BUF(PALETTE_QUERY_MAX)];
 static ElementId s_list[ELEMENT_TOTAL];
 static int s_count;
 static int s_sel;  // index into s_list
 static float s_scroll;
-static char s_msg[64];
+static char s_msg[64*3];
 static float s_msg_t;
 
 // Touch
@@ -148,7 +149,7 @@ void palpage_resume(void)
 
 void palpage_message(const char* msg)
 {
-    snprintf(s_msg, sizeof(s_msg), "%s", msg);
+    snprintf(s_msg, sizeof(s_msg), tr("%s"), msg);
     s_msg_t = MSG_TIME;
 }
 
@@ -203,8 +204,8 @@ static PalPageAction assign(int slot, ElementId e)
 {
     palette_assign(s_pal, slot, e);
     audio_play(SFX_DROP);
-    char msg[64];
-    snprintf(msg, sizeof(msg), "%s is in slot %d.", element_name(e), slot + 1);
+    char msg[64*3];
+    snprintf(msg, sizeof(msg), tr("%s is in slot %d."), element_name(e), slot + 1);
     palpage_message(msg);
     return PALPAGE_CHANGED;
 }
@@ -220,7 +221,7 @@ static void cycle_sort(void)
 static void open_search(void)
 {
     SwkbdState kb;
-    char buf[PALETTE_QUERY_MAX + 1];
+    char buf[TEXT_BUF(PALETTE_QUERY_MAX)];
     swkbdInit(&kb, SWKBD_TYPE_NORMAL, 3, PALETTE_QUERY_MAX);
     swkbdSetHintText(&kb, "Search elements");
     swkbdSetInitialText(&kb, s_query);
@@ -229,7 +230,7 @@ static void open_search(void)
     swkbdSetButton(&kb, SWKBD_BUTTON_RIGHT, "Search", true);
     SwkbdButton b = swkbdInputText(&kb, buf, sizeof(buf));
     if (b == SWKBD_BUTTON_RIGHT)
-        snprintf(s_query, sizeof(s_query), "%s", buf);
+        snprintf(s_query, sizeof(s_query), tr("%s"), buf);
     else if (b == SWKBD_BUTTON_MIDDLE)
         s_query[0] = '\0';
     else
@@ -378,8 +379,8 @@ void palpage_update(float dt)
 void palpage_draw_top(void)
 {
     ui_desk();
-    char note[32];
-    snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    char note[96];
+    snprintf(note, sizeof(note), tr("%d / %d discovered"), s_game->count, ELEMENT_COUNT);
     ui_header("PALETTE", note, (float)s_game->count / ELEMENT_COUNT);
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
 
@@ -452,8 +453,8 @@ void palpage_draw_bottom(void)
     ui_field(UI_ID_PAL_SEARCH, SEARCH_X, HEAD_Y, SEARCH_W, HEAD_H, s_query[0] ? s_query : "Search...", !s_query[0]);
     if (s_query[0])
         gfx_text(SEARCH_X + SEARCH_W - 11, HEAD_Y + 3, 13, T_INK_RED, TEXT_CENTER, "x");
-    char sort_label[24];
-    snprintf(sort_label, sizeof(sort_label), "Sort: %s", codex_sort_name(s_sort));
+    char sort_label[24*3];
+    snprintf(sort_label, sizeof(sort_label), tr("Sort: %s"), tr(codex_sort_name(s_sort)));
     ui_button(UI_ID_PAL_SORT, SORT_X, HEAD_Y, SORT_W, HEAD_H, sort_label, 12, 0);
     ui_button(UI_ID_PAL_CLOSE, CLOSE_X, HEAD_Y, CLOSE_W, HEAD_H, "Close", 12, 0);
 

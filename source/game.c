@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "game.h"
 
 #include <ctype.h>
@@ -55,7 +56,7 @@ int game_order_index(const GameState* g, ElementId e)
 const char* game_element_name(const GameState* g, ElementId e)
 {
     if (element_valid(e))
-        return g_elements[e].name;
+        return tr(g_elements[e].name);
     return game_has(g, e) ? g->woven[woven_index(e)].name : "?";
 }
 
@@ -152,7 +153,7 @@ static int kept_char(const unsigned char* s, int* skip)
         return c >= 32 && c < 127 && c != '|';
     while ((s[*skip] & 0xC0) == 0x80)  // a whole UTF-8 sequence goes together
         (*skip)++;
-    if (*skip != 2 || c < 0xC2 || c > 0xC5)
+    if (*skip != 2 || c < 0xC2 || (c > 0xC5 && c != 0xD0 && c != 0xD1))
         return 0;
     unsigned cp = ((c & 0x1Fu) << 6) | (s[1] & 0x3Fu);
     return cp >= 0xA1 ? 2 : 0;  // U+00A1..U+017F; not the C1 controls or a no-break space
@@ -192,8 +193,8 @@ void game_clean_text(char* dst, int max_len, const char* src)
 
 static bool same_name(const char* x, const char* y)
 {
-    for (; *x && *y; x++, y++)
-        if (tolower((unsigned char)*x) != tolower((unsigned char)*y))
+    while (*x && *y)
+        if (folded(&x) != folded(&y))
             return false;
     return *x == *y;
 }

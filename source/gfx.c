@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "gfx.h"
 
 #include <math.h>
@@ -18,160 +19,12 @@
 #define FONT_BASE_PX 30.0f
 
 static C2D_SpriteSheet s_icons;
-static C2D_TextBuf s_textBuf;
 static C2D_SpriteSheet s_font;
 static C2D_SpriteSheet s_art;
 static C2D_SpriteSheet s_logo;
 static C2D_SpriteSheet s_creatures;  // the Battlefield's (tools/make_creature_art.py)
 static bool s_icon_outline_white;    // the icon atlas's outline pixels are white, not ink
-
-// Woven elements' sprites: one 512x512 texture of 16x16 cells, each 32x32.
-#define WOVEN_TEX     512
-#define WOVEN_COLS    (WOVEN_TEX / WOVEN_CELL)
-#define WOVEN_CELL    32
-static C3D_Tex s_woven;
-static bool s_woven_ok;
-static Tex3DS_SubTexture s_woven_sub[WOVEN_MAX];
-
-// The icons' outline is one exact colour (T_OUTLINE, #181222) and nothing else in an icon uses it, so the
-// setting swaps every pixel of that colour in the loaded atlas for white, or back (tools/gen_icons.py checks\n// that no icon uses either colour for anything else). Pixels are 0xRRGGBBAA
-// in any texture layout, so the swap needs no knowledge of the tiling.
-#define ICON_OUTLINE_INK   0x181222FFu
-#define ICON_OUTLINE_WHITE 0xFDFDFDFFu  // not pure white: icons use that, and switching back must not touch it
-
-void gfx_set_icon_outline(bool white)
-{
-    if (!s_icons || white == s_icon_outline_white)
-        return;
-    uint32_t from = white ? ICON_OUTLINE_INK : ICON_OUTLINE_WHITE;
-    uint32_t to = white ? ICON_OUTLINE_WHITE : ICON_OUTLINE_INK;
-    C3D_Tex* done[8];
-    int n_done = 0;
-    size_t n = C2D_SpriteSheetCount(s_icons);
-    for (size_t i = 0; i < n; i++) {
-        C3D_Tex* tex = C2D_SpriteSheetGetImage(s_icons, i).tex;
-        bool seen = false;
-        for (int k = 0; k < n_done; k++)
-            seen = seen || done[k] == tex;
-        if (seen || n_done == (int)(sizeof(done) / sizeof(done[0])))
-            continue;
-        done[n_done++] = tex;
-        uint32_t* px = (uint32_t*)tex->data;
-        size_t count = tex->size / sizeof(uint32_t);
-        for (size_t j = 0; j < count; j++)
-            if (px[j] == from)
-                px[j] = to;
-        C3D_TexFlush(tex);
-    }
-    s_icon_outline_white = white;
-}
-
-bool gfx_init(void)
-{
-    // Icon index == element id (see tools/gen_elements.py).
-    s_icons = C2D_SpriteSheetLoad("romfs:/gfx/element_icons.t3x");
-    if (!s_icons)
-        return false;
-
-    // Pixel art: sample with nearest-neighbour so 2x scaling stays crisp
-    // and neighbouring atlas entries never bleed in.
-    size_t n = C2D_SpriteSheetCount(s_icons);
-    for (size_t i = 0; i < n; i++) {
-        C2D_Image img = C2D_SpriteSheetGetImage(s_icons, i);
-        C3D_TexSetFilter(img.tex, GPU_NEAREST, GPU_NEAREST);
-    }
-
-    s_icon_outline_white = false;  // as drawn (art/STYLE_GUIDE.md)
-
-    s_font = C2D_SpriteSheetLoad("romfs:/gfx/font_px.t3x");
-    if (s_font)
-        C3D_TexSetFilter(C2D_SpriteSheetGetImage(s_font, 0).tex, GPU_NEAREST, GPU_NEAREST);
-
-    // Static UI surfaces (wood, felt, shelf), drawn 1:1.
-    s_art = C2D_SpriteSheetLoad("romfs:/gfx/ui_art.t3x");
-    if (!s_art)
-        return false;
-    C3D_TexSetFilter(C2D_SpriteSheetGetImage(s_art, 0).tex, GPU_NEAREST, GPU_NEAREST);
-    s_logo = C2D_SpriteSheetLoad("romfs:/gfx/logo.t3x");  // smooth script: linear filter
-    if (!s_logo)
-        return false;
-    s_creatures = C2D_SpriteSheetLoad("romfs:/gfx/creatures.t3x");
-    if (!s_creatures)
-        return false;
-    C3D_TexSetFilter(C2D_SpriteSheetGetImage(s_creatures, 0).tex, GPU_NEAREST, GPU_NEAREST);
-
-    s_woven_ok = C3D_TexInit(&s_woven, WOVEN_TEX, WOVEN_TEX, GPU_RGBA8);
-    if (s_woven_ok) {
-        C3D_TexSetFilter(&s_woven, GPU_NEAREST, GPU_NEAREST);
-        memset(s_woven.data, 0, s_woven.size);
-        C3D_TexFlush(&s_woven);
-        for (int i = 0; i < WOVEN_MAX; i++) {
-            Tex3DS_SubTexture* t = &s_woven_sub[i];
-            int cx = (i % WOVEN_COLS) * WOVEN_CELL, cy = (i / WOVEN_COLS) * WOVEN_CELL;
-            t->width = t->height = WOVEN_CELL;
-            t->left = (float)cx / WOVEN_TEX;
-            t->right = (float)(cx + WOVEN_CELL) / WOVEN_TEX;
-            t->top = 1.0f - (float)cy / WOVEN_TEX;
-            t->bottom = 1.0f - (float)(cy + WOVEN_CELL) / WOVEN_TEX;
-        }
-    }
-
-    s_textBuf = C2D_TextBufNew(TEXT_BUF_GLYPHS);
-    return s_textBuf != NULL;
-}
-
-void gfx_exit(void)
-{
-    if (s_textBuf)
-        C2D_TextBufDelete(s_textBuf);
-    if (s_icons)
-        C2D_SpriteSheetFree(s_icons);
-    if (s_woven_ok)
-        C3D_TexDelete(&s_woven);
-    s_woven_ok = false;
-    if (s_font)
-        C2D_SpriteSheetFree(s_font);
-    if (s_art)
-        C2D_SpriteSheetFree(s_art);
-    s_art = NULL;
-    if (s_logo)
-        C2D_SpriteSheetFree(s_logo);
-    s_logo = NULL;
-    if (s_creatures)
-        C2D_SpriteSheetFree(s_creatures);
-    s_creatures = NULL;
-    s_font = NULL;
-    s_textBuf = NULL;
-    s_icons = NULL;
-}
-
-void gfx_begin_frame(void)
-{
-    C2D_TextBufClear(s_textBuf);
-}
-
-size_t gfx_icon_count(void)
-{
-    return s_icons ? C2D_SpriteSheetCount(s_icons) : 0;
-}
-
-void gfx_woven_set(int i, const uint32_t* px)
-{
-    if (!s_woven_ok || i < 0 || i >= WOVEN_MAX)
-        return;
-    // GPU textures are stored in 8x8 tiles, Morton order within each tile.
-    u32* data = (u32*)s_woven.data;
-    int ox = (i % WOVEN_COLS) * WOVEN_CELL, oy = (i / WOVEN_COLS) * WOVEN_CELL;
-    for (int y = 0; y < WOVEN_CELL; y++)
-        for (int x = 0; x < WOVEN_CELL; x++) {
-            int tx = ox + x, ty = oy + y;
-            u32 m = (tx & 1) | ((ty & 1) << 1) | ((tx & 2) << 1) | ((ty & 2) << 2) | ((tx & 4) << 2) | ((ty & 4) << 3);
-            u32 idx = (((ty >> 3) * (WOVEN_TEX >> 3) + (tx >> 3)) << 6) + m;
-            data[idx] = px[y * WOVEN_CELL + x];
-        }
-    C3D_TexFlush(&s_woven);
-}
-
+#include "render.inc"
 static bool icon_image(size_t index, C2D_Image* img)
 {
     if (index < gfx_icon_count()) {
@@ -334,34 +187,23 @@ static void px_text_wrap(float x, float y, float size, u32 color, float width, c
 
 void gfx_text(float x, float y, float size, u32 color, int align, const char* fmt, ...)
 {
-    char str[256];
+    char str[512];
     va_list args;
     va_start(args, fmt);
-    vsnprintf(str, sizeof(str), fmt, args);
+    vsnprintf(str, sizeof(str), tr(fmt), args);
     va_end(args);
 
     if (px_active(size)) {
-        px_text(x, y, size, color, align, str);
-        return;
-    }
-    C2D_Text text;  // no pixel font loaded: the system font
-    C2D_TextParse(&text, s_textBuf, str);
-    C2D_TextOptimize(&text);
-    float s = size / FONT_BASE_PX;
-    C2D_DrawText(&text, C2D_WithColor | align, x, y, 0.5f, s, s, color);
+        px_text(x, y, size, color, align, tr(str));
+}
 }
 
 void gfx_text_wrap(float x, float y, float size, u32 color, float width, const char* str)
 {
     if (px_active(size)) {
-        px_text_wrap(x, y, size, color, width, str);
+        px_text_wrap(x, y, size, color, width, tr(str));
         return;
     }
-    C2D_Text text;
-    C2D_TextParse(&text, s_textBuf, str);
-    C2D_TextOptimize(&text);
-    float s = size / FONT_BASE_PX;
-    C2D_DrawText(&text, C2D_WithColor | C2D_WordWrap, x, y, 0.5f, s, s, color, width);
 }
 
 void gfx_rect(float x, float y, float w, float h, u32 color)
@@ -501,14 +343,10 @@ void gfx_art_part(int index, float sx, float sy, float w, float h, float x, floa
 
 float gfx_text_width(float size, const char* str)
 {
+    str=tr(str);
     if (px_active(size))
         return (float)px_width_k(str, str + strlen(str), px_scale(size));
-    C2D_Text text;
-    C2D_TextParse(&text, s_textBuf, str);
-    float s = size / FONT_BASE_PX, w = 0, h = 0;
-    C2D_TextGetDimensions(&text, s, s, &w, &h);
-    return w;
-}
+return 0; }
 
 float gfx_logo(int index, float cx, float y)
 {

@@ -1,11 +1,5 @@
 #pragma once
-// Play Coins: the 3DS's own walking currency (one per 100 steps, up to 300), kept by the system in
-// /gamecoin.dat in the shared extdata archive 0xF000000B. The Mystic's Shack (shack.c) turns them
-// into Aether.
-//
-// playcoin.c holds the plain parts (the file layout, the exchange maths) so host tests can check
-// them; playcoin_fs.c reads and writes the real file on the console. Test builds (HWTEST) use a
-// stand-in file beside their save, so a test run never spends the owner's coins.
+// Android stores daily Play Coins separately from save.dat (daily_coins.c).
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -27,10 +21,5 @@ int playcoin_exchangeable(int coins, int aether);
 // `max` (the last one may give less than PLAYCOIN_ENERGY).
 int playcoin_for_energy(int coins, int energy, int max);
 
-// --- On the console (playcoin_fs.c) -----------------------------------------------------------
-// Reads the coins held. False if the file can't be opened or read.
-bool playcoin_read(int* coins);
-// Takes n coins from the file (re-reading it first, so the count is current). False, with
-// nothing taken, if the file can't be read or written or holds fewer than n. *left gets the
-// count after (or the current count on failure, if it could be read; else -1).
-bool playcoin_spend(int n, int* left);
+bool playcoin_read(int *coins);
+bool playcoin_spend(int n, int *left);

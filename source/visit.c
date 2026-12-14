@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "visit.h"
 
 #include <stdio.h>
@@ -303,7 +304,7 @@ const char* visit_wrong_line(VisitState* v, const GameState* g, ElementId e)
     static char line[VISIT_LINE_MAX];
     int t = visit_near_miss(g, v->request, e);
     if (t >= 0) {
-        snprintf(line, sizeof(line), "Close, but %s.", g_traits[t].missing);
+        snprintf(line, sizeof(line), tr("Close, but %s."), tr(g_traits[t].missing));
         return line;
     }
     return wrong[rand_below(v, sizeof(wrong) / sizeof(wrong[0]))];

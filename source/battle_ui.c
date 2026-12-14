@@ -1,3 +1,4 @@
+#include "lang.h"
 // The Battlefield's top screen: see battle_ui.h.
 #include "battle_ui.h"
 
@@ -137,7 +138,7 @@ void battle_ui_spell(ElementId* a, ElementId* b)
 static void add_hit(int i, const char* text, u32 color, float x, float y, float size, float delay)
 {
     HitText* h = &s_hits[i];
-    snprintf(h->text, sizeof(h->text), "%s", text);
+    snprintf(h->text, sizeof(h->text), tr("%s"), text);
     h->color = color;
     h->x = x;
     h->y = y;
@@ -151,7 +152,7 @@ void battle_ui_hit(const SpellResult* r, int aether, const ElementId* rewards, i
     gfx_creature_size(s_b->creature, &w, &h);
     float top = FOOT_Y - h;
     char buf[16];
-    snprintf(buf, sizeof(buf), "%d", r->damage);
+    snprintf(buf, sizeof(buf), tr("%d"), r->damage);
     memset(s_hits, 0, sizeof(s_hits));
     add_hit(0, buf, T_HIT_INK, CREATURE_CX, top + 10, 30, 0);
     if (r->weak)
@@ -513,14 +514,14 @@ void battle_ui_draw_bottom(void)
 
 void battle_ui_draw_top(void)
 {
-    char note[32];
+    char note[96];
     int e = s_b->energy;
     if (e >= BATTLE_ENERGY_MAX) {
-        snprintf(note, sizeof(note), "Energy %d (full)", e);
+        snprintf(note, sizeof(note), tr("Energy %d (full)"), e);
     } else {
         long long ms = (long long)osGetTime();
         int left = 60 - (int)((ms / 1000) % 60);  // the next whole minute by the clock
-        snprintf(note, sizeof(note), "Energy %d, +1 in 0:%02d", e, left >= 60 ? 0 : left);
+        snprintf(note, sizeof(note), tr("Energy %d, +1 in 0:%02d"), e, left >= 60 ? 0 : left);
     }
     ui_top_draw_header_as("BATTLEFIELD", note, (float)e / BATTLE_ENERGY_MAX);
 

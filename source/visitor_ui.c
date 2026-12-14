@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "visitor_ui.h"
 
 #include <math.h>
@@ -38,7 +39,7 @@ static bool s_face_right;
 static bool s_leaving;          // after landing: shrug and go (dismissed)
 static float s_grab_dx, s_grab_dy, s_grab_x0, s_grab_y0;
 static bool s_grab_moved;
-static char s_say[100];         // the bubble's text
+static char s_say[100*3];         // the bubble's text
 static float s_say_t;           // seconds left to show it
 static VisitorEvent s_event;
 static int s_aether;
@@ -237,7 +238,7 @@ bool visitor_ui_held(void)
 
 const char* visitor_ui_name(void)
 {
-    return s_who >= 0 ? g_visitors[s_who].name : "visitor";
+    return tr(s_who >= 0 ? g_visitors[s_who].name : "visitor");
 }
 
 void visitor_ui_release(bool on_clear)

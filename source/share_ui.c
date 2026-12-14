@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "share_ui.h"
 
 #include <citro2d.h>
@@ -75,7 +76,7 @@ static GameState* s_game;
 static char s_save_path[200];
 static char s_dir[200];  // the save's folder
 static int s_sel;        // focused control or list row
-static char s_msg[96];
+static char s_msg[96*3];
 static float s_msg_t;
 static float s_t;
 
@@ -86,31 +87,12 @@ static int s_sent;              // woven index of the code being shown
 static uint32_t s_px[SPRITE_PIXELS];
 static ShareQr s_qr;
 static char s_file[320];      // where the PNG went (for the message)
-static C3D_Tex s_qr_tex;
-static bool s_qr_tex_ok;
-static Tex3DS_SubTexture s_qr_sub;
+
 
 // Receive
 static SharedElement s_in;
 static ElementId s_imported = ELEMENT_NONE;
-static bool s_cam_on;
-static u16* s_cam_bufs[CAM_BUFS];
-static u32 s_cam_unit;
-static Thread s_cam_thread;
-static Handle s_cam_stop;            // wakes the capture thread to finish
-static Handle s_cam_error;           // the camera's buffer-error interrupt
-static LightLock s_cam_lock;         // guards the two below
-static int s_cam_ready = -1;         // the newest whole frame (buffer index)
-static int s_cam_reading = -1;       // the buffer the main thread is reading
-static volatile u32 s_cam_seq;       // counts frames, so the main thread sees new ones
-static u32 s_cam_seen;
-static C3D_Tex s_cam_tex;
-static bool s_cam_tex_ok;
-static Tex3DS_SubTexture s_cam_sub;
-static ShareReader* s_reader;
-static Thread s_worker;
-static LightEvent s_go;
-static volatile bool s_quit, s_busy, s_found;
+static bool s_found;
 static uint8_t s_found_buf[SHARE_MAX_BYTES];
 static size_t s_found_len;
 static char s_last_bad[16];  // the last code rejected, so its message isn't repeated every frame
@@ -121,7 +103,7 @@ static void message(const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(s_msg, sizeof(s_msg), fmt, ap);
+    vsnprintf(s_msg, sizeof(s_msg), tr(fmt), ap);
     va_end(ap);
     s_msg_t = 4.0f;
 }
@@ -132,21 +114,6 @@ static bool hit(const touchPosition* t, float x, float y, float w, float h)
 }
 
 // Offset of texel (x, y) in a tiled GPU texture `tex_w` wide (8x8 tiles, Morton order inside).
-static u32 tile_index(int x, int y, int tex_w)
-{
-    u32 m = (x & 1) | ((y & 1) << 1) | ((x & 2) << 1) | ((y & 2) << 2) | ((x & 4) << 2) | ((y & 4) << 3);
-    return (u32)(((y >> 3) * (tex_w >> 3) + (x >> 3)) << 6) + m;
-}
-
-static void set_sub(Tex3DS_SubTexture* st, int w, int h, int tex_w, int tex_h)
-{
-    st->width = (u16)w;
-    st->height = (u16)h;
-    st->left = 0;
-    st->top = 1.0f;
-    st->right = (float)w / tex_w;
-    st->bottom = 1.0f - (float)h / tex_h;
-}
 
 static const char* pair_name(ElementId e)
 {
@@ -157,9 +124,9 @@ static const char* pair_name(ElementId e)
 void share_open(GameState* g, const char* save_path)
 {
     s_game = g;
-    snprintf(s_save_path, sizeof(s_save_path), "%s", save_path);
+    snprintf(s_save_path, sizeof(s_save_path), tr("%s"), save_path);
     const char* slash = strrchr(save_path, '/');
-    snprintf(s_dir, sizeof(s_dir), "%.*s", slash ? (int)(slash - save_path) : 0, save_path);
+    snprintf(s_dir, sizeof(s_dir), tr("%.*s"), slash ? (int)(slash - save_path) : 0, save_path);
     s_stage = ST_HOME;
     s_sel = 0;
     s_msg_t = 0;
@@ -243,25 +210,7 @@ static void file_name(char* out, size_t cap, const char* name)
 }
 
 // Shows the code on the top screen: one texel per module, quiet zone included.
-static void qr_texture(void)
-{
-    if (!s_qr_tex_ok) {
-        s_qr_tex_ok = C3D_TexInit(&s_qr_tex, 256, 256, GPU_L8);
-        if (!s_qr_tex_ok)
-            return;
-        C3D_TexSetFilter(&s_qr_tex, GPU_NEAREST, GPU_NEAREST);
-    }
-    int side = s_qr.size + 8;
-    u8* data = (u8*)s_qr_tex.data;
-    memset(data, 0xFF, s_qr_tex.size);
-    for (int y = 0; y < side; y++)
-        for (int x = 0; x < side; x++)
-            if (share_qr_dark(&s_qr, x - 4, y - 4))
-                data[tile_index(x, y, 256)] = 0;
-    C3D_TexFlush(&s_qr_tex);
-    set_sub(&s_qr_sub, side, side, 256, 256);
-}
-
+static void qr_texture(void){}
 // True once the QR code is made (and counted).
 static bool send_selected(void)
 {
@@ -286,13 +235,13 @@ static bool send_selected(void)
     qr_texture();
 
     char dir[240], name[40], path[300];
-    snprintf(dir, sizeof(dir), "%s/Shared", s_dir);
+    snprintf(dir, sizeof(dir), tr("%s/Shared"), s_dir);
     mkdir(dir, 0777);
     file_name(name, sizeof(name), d->name);
-    snprintf(path, sizeof(path), "%s/%s", dir, name);
+    snprintf(path, sizeof(path), tr("%s/%s"), dir, name);
     const char* shown = strncmp(path, "sdmc:", 5) == 0 ? path + 5 : path;
     if (share_png_write(path, &s_qr, s_px, d->name, d->by)) {
-        snprintf(s_file, sizeof(s_file), "%s", shown);
+        snprintf(s_file, sizeof(s_file), tr("%s"), shown);
         audio_play(SFX_EARN);
     } else {
         snprintf(s_file, sizeof(s_file), "Could not save it to the SD card.");
@@ -305,216 +254,15 @@ static bool send_selected(void)
 }
 
 // --- Receive: camera and QR reader ------------------------------------------------------------
-static void worker(void* arg)
-{
-    (void)arg;
-    for (;;) {
-        LightEvent_Wait(&s_go);
-        if (s_quit)
-            break;
-        size_t len = 0;
-        if (share_reader_decode(s_reader, s_found_buf, sizeof(s_found_buf), &len)) {
-            s_found_len = len;
-            __sync_synchronize();
-            s_found = true;
-        }
-        __sync_synchronize();
-        s_busy = false;
-    }
+static void camera_stop(void){}
+static void camera_poll(void){}
+extern bool choose_qr(u8*,size_t,size_t*);
+static void found_code(void);
+static void open_scan(void){
+ s_last_bad[0]=0;
+ if(choose_qr(s_found_buf,sizeof s_found_buf,&s_found_len))found_code();
+ else message("No QR code read. Choose a clear picture.");
 }
-
-// The capture thread. The camera streams each frame through a small buffer, and the next
-// transfer has to be set up the moment one lands: any gap overflows it, and the camera stops
-// with a buffer error. So this thread waits on the camera and re-arms at once, rotating through
-// the buffers, and restarts capture if an error happens anyway.
-static void camera_thread(void* arg)
-{
-    (void)arg;
-    Handle ev[3] = { s_cam_stop, s_cam_error, 0 };
-    int k = 0;
-    for (;;) {
-        if (!ev[2]) {
-            // The camera writes by DMA, behind the CPU's data cache: drop any cached copy.
-            GSPGPU_InvalidateDataCache(s_cam_bufs[k], CAM_BYTES);
-            if (R_FAILED(CAMU_SetReceiving(&ev[2], s_cam_bufs[k], PORT_CAM1, CAM_BYTES, (s16)s_cam_unit))) {
-                ev[2] = 0;
-                if (svcWaitSynchronization(s_cam_stop, 10 * 1000 * 1000LL) == 0)
-                    break;
-                continue;
-            }
-        }
-        s32 which = -1;
-        if (R_FAILED(svcWaitSynchronizationN(&which, ev, 3, false, U64_MAX)) || which == 0)
-            break;
-        svcCloseHandle(ev[2]);
-        ev[2] = 0;
-        if (which == 1) {  // buffer error: capture has stopped
-            CAMU_ClearBuffer(PORT_CAM1);
-            CAMU_StartCapture(PORT_CAM1);
-            continue;
-        }
-        GSPGPU_InvalidateDataCache(s_cam_bufs[k], CAM_BYTES);
-        LightLock_Lock(&s_cam_lock);
-        s_cam_ready = k;
-        s_cam_seq++;
-        do  // next: neither the newest frame nor the one being read
-            k = (k + 1) % CAM_BUFS;
-        while (k == s_cam_ready || k == s_cam_reading);
-        LightLock_Unlock(&s_cam_lock);
-    }
-    if (ev[2])
-        svcCloseHandle(ev[2]);
-}
-
-static void camera_stop(void)
-{
-    if (s_worker) {
-        s_quit = true;
-        LightEvent_Signal(&s_go);
-        threadJoin(s_worker, U64_MAX);
-        threadFree(s_worker);
-        s_worker = NULL;
-    }
-    if (s_cam_thread) {
-        svcSignalEvent(s_cam_stop);
-        threadJoin(s_cam_thread, U64_MAX);
-        threadFree(s_cam_thread);
-        s_cam_thread = NULL;
-    }
-    if (s_cam_on) {
-        CAMU_StopCapture(PORT_CAM1);
-        CAMU_Activate(SELECT_NONE);
-        if (s_cam_error)
-            svcCloseHandle(s_cam_error);
-        camExit();
-        s_cam_on = false;
-    }
-    s_cam_error = 0;
-    if (s_cam_stop)
-        svcCloseHandle(s_cam_stop);
-    s_cam_stop = 0;
-    share_reader_free(s_reader);
-    s_reader = NULL;
-    for (int i = 0; i < CAM_BUFS; i++) {
-        free(s_cam_bufs[i]);
-        s_cam_bufs[i] = NULL;
-    }
-}
-
-static bool camera_start(void)
-{
-    for (int i = 0; i < CAM_BUFS; i++) {
-        s_cam_bufs[i] = memalign(0x1000, CAM_BYTES);  // whole cache lines: see camera_thread
-        if (!s_cam_bufs[i])
-            return false;
-    }
-    s_reader = share_reader_new(CAM_W, CAM_H);
-    if (!s_reader)
-        return false;
-    if (!s_cam_tex_ok) {
-        s_cam_tex_ok = C3D_TexInit(&s_cam_tex, 512, 256, GPU_RGB565);
-        if (!s_cam_tex_ok)
-            return false;
-        C3D_TexSetFilter(&s_cam_tex, GPU_LINEAR, GPU_LINEAR);
-        set_sub(&s_cam_sub, PREV_W, PREV_H, 512, 256);
-    }
-    memset(s_cam_tex.data, 0, s_cam_tex.size);
-    C3D_TexFlush(&s_cam_tex);
-    LightLock_Init(&s_cam_lock);
-    s_cam_ready = s_cam_reading = -1;
-    s_cam_seq = s_cam_seen = 0;
-    if (R_FAILED(svcCreateEvent(&s_cam_stop, RESET_ONESHOT)))
-        return false;
-
-    if (R_FAILED(camInit()))
-        return false;
-    s_cam_on = true;
-    CAMU_SetSize(SELECT_OUT1, SIZE_VGA, CONTEXT_A);
-    CAMU_SetOutputFormat(SELECT_OUT1, OUTPUT_RGB_565, CONTEXT_A);
-    CAMU_SetFrameRate(SELECT_OUT1, FRAME_RATE_15);
-    CAMU_SetNoiseFilter(SELECT_OUT1, true);
-    CAMU_SetAutoExposure(SELECT_OUT1, true);
-    CAMU_SetAutoWhiteBalance(SELECT_OUT1, true);
-    CAMU_SetTrimming(PORT_CAM1, false);
-    if (R_FAILED(CAMU_GetMaxBytes(&s_cam_unit, CAM_W, CAM_H)) ||
-        R_FAILED(CAMU_SetTransferBytes(PORT_CAM1, s_cam_unit, CAM_W, CAM_H)) || R_FAILED(CAMU_Activate(SELECT_OUT1)) ||
-        R_FAILED(CAMU_GetBufferErrorInterruptEvent(&s_cam_error, PORT_CAM1)))
-        return false;
-    CAMU_ClearBuffer(PORT_CAM1);
-    if (R_FAILED(CAMU_StartCapture(PORT_CAM1)))
-        return false;
-
-    s32 prio = 0x30;
-    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-    // Above the game, so it re-arms the camera the moment a frame lands; it sleeps otherwise.
-    s_cam_thread = threadCreate(camera_thread, NULL, 8 * 1024, prio - 1 < 0x18 ? 0x18 : prio - 1, -2, false);
-    if (!s_cam_thread)
-        return false;
-
-    s_quit = s_busy = s_found = false;
-    LightEvent_Init(&s_go, RESET_ONESHOT);
-    // Below the game: it decodes while the main thread waits for the screen.
-    s_worker = threadCreate(worker, NULL, 64 * 1024, prio + 1 > 0x3F ? 0x3F : prio + 1, -2, false);
-    return s_worker != NULL;
-}
-
-static void open_scan(void)
-{
-    s_last_bad[0] = '\0';
-    s_msg_t = 0;
-    if (!camera_start()) {
-        camera_stop();
-        message("The camera isn't available.");
-        audio_play(SFX_FIZZLE);
-        return;
-    }
-    s_stage = ST_SCAN;
-    s_sel = 0;
-    audio_play(SFX_CLICK);
-}
-
-// A new camera frame: show it, and hand it to the reader if it is free.
-static void camera_frame(const u16* buf)
-{
-    u16* tex = (u16*)s_cam_tex.data;
-    for (int y = 0; y < PREV_H; y++) {
-        const u16* row = buf + (y * 2) * CAM_W;
-        for (int x = 0; x < PREV_W; x++)
-            tex[tile_index(x, y, 512)] = row[x * 2];
-    }
-    C3D_TexFlush(&s_cam_tex);
-
-    if (s_busy || s_found)
-        return;
-    u8* img = share_reader_image(s_reader);
-    for (int i = 0; i < CAM_W * CAM_H; i++) {
-        u16 p = buf[i];
-        u32 r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
-        img[i] = (u8)((r * 8 * 77 + g * 4 * 150 + b * 8 * 29) >> 8);
-    }
-    __sync_synchronize();
-    s_busy = true;
-    LightEvent_Signal(&s_go);
-}
-
-// Shows the newest frame, if the capture thread has one the screen hasn't shown yet.
-static void camera_poll(void)
-{
-    if (!s_cam_on || s_cam_seq == s_cam_seen)
-        return;
-    LightLock_Lock(&s_cam_lock);
-    int k = s_cam_ready;
-    s_cam_reading = k;
-    s_cam_seen = s_cam_seq;
-    LightLock_Unlock(&s_cam_lock);
-    if (k >= 0)
-        camera_frame(s_cam_bufs[k]);
-    LightLock_Lock(&s_cam_lock);
-    s_cam_reading = -1;
-    LightLock_Unlock(&s_cam_lock);
-}
-
-// A code was read: is it an element this game can take?
 static void found_code(void)
 {
     static uint8_t code[SHARE_MAX_BYTES];
@@ -524,7 +272,7 @@ static void found_code(void)
     s_found = false;
 
     char key[16];
-    snprintf(key, sizeof(key), "%08lx%zu", (unsigned long)save_crc32(code, len), len);
+    snprintf(key, sizeof(key), tr("%08lx%zu"), (unsigned long)save_crc32(code, len), len);
     bool repeat = strcmp(key, s_last_bad) == 0;
     const char* why = NULL;
     switch (share_unpack(code, len, &s_in)) {
@@ -555,7 +303,7 @@ static void found_code(void)
         if (!repeat) {
             message("%s", why);
             audio_play(SFX_FIZZLE);
-            snprintf(s_last_bad, sizeof(s_last_bad), "%s", key);
+            snprintf(s_last_bad, sizeof(s_last_bad), tr("%s"), key);
         } else {
             s_msg_t = 4.0f;  // still in view: keep the message up
         }
@@ -812,10 +560,8 @@ static void draw_qr_top(void)
     float x = (TOP_W - px) / 2, y = (SCREEN_H - px) / 2;
     gfx_rect(x - 3, y - 3, px + 6, px + 6, T_BRASS_DARK);
     gfx_rect(x - 1, y - 1, px + 2, px + 2, T_QR_PAPER);
-    if (s_qr_tex_ok) {
-        C2D_Image img = { &s_qr_tex, &s_qr_sub };
-        C2D_DrawImageAt(img, (int)x, (int)y, 0.5f, NULL, (float)scale, (float)scale);
-    }
+gfx_rect(x,y,px,px,0xffffffff);
+ for(int j=0;j<side;j++) for(int i=0;i<side;i++) if(share_qr_dark(&s_qr,i-4,j-4)) gfx_rect(x+i*scale,y+j*scale,scale,scale,0xff000000);
     // the element beside its code
     const WovenDef* d = &s_game->woven[s_sent];
     float lx = x / 2;
@@ -827,27 +573,7 @@ static void draw_qr_top(void)
     ui_text_shadow((TOP_W + x + px) / 2, 112, 11, T_CREAM_DIM, TEXT_CENTER, "Receive");
 }
 
-static void draw_camera_top(void)
-{
-    gfx_rect(0, 0, TOP_W, SCREEN_H, T_CAMERA_BG);
-    float x = (TOP_W - PREV_W) / 2;
-    if (s_cam_tex_ok) {
-        C2D_Image img = { &s_cam_tex, &s_cam_sub };
-        C2D_DrawImageAt(img, x, 0, 0.5f, NULL, 1.0f, 1.0f);
-    }
-    // viewfinder corners, pulsing gently
-    u32 c = ui_mix(T_BRASS_DARK, T_BRASS_LIGHT, ui_pulse(3));
-    float m = 40, l = 22, t = 3, x0 = x + m, y0 = m - 10, x1 = x + PREV_W - m, y1 = SCREEN_H - m + 10;
-    gfx_rect(x0, y0, l, t, c);
-    gfx_rect(x0, y0, t, l, c);
-    gfx_rect(x1 - l, y0, l, t, c);
-    gfx_rect(x1 - t, y0, t, l, c);
-    gfx_rect(x0, y1 - t, l, t, c);
-    gfx_rect(x0, y1 - l, t, l, c);
-    gfx_rect(x1 - l, y1 - t, l, t, c);
-    gfx_rect(x1 - t, y1 - l, t, l, c);
-}
-
+static void draw_camera_top(void){}
 void share_draw_top(void)
 {
     switch (s_stage) {
@@ -863,8 +589,8 @@ void share_draw_top(void)
     }
     // The Scrying Pool is a place of its own: its name on the ribbon, as the Mystic's Shack has.
     ui_desk();
-    char note[32];
-    snprintf(note, sizeof(note), "%d woven", s_game->woven_count);
+    char note[96];
+    snprintf(note, sizeof(note), tr("%d woven"), s_game->woven_count);
     ui_header("SCRYING POOL", note, (float)s_game->woven_count / WOVEN_MAX);
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
     if ((s_stage == ST_PICK || s_stage == ST_SEND_CONFIRM) && s_list_n > 0) {
@@ -880,10 +606,10 @@ void share_draw_top(void)
         ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
         gfx_text(200, 46, 13, T_AETHER_INK, TEXT_CENTER, "THE SCRYING POOL");
         gfx_text_wrap(40, 74, 13, T_INK, 320,
-                      "Send: turn one of your woven elements into a QR code. It is saved to the SD card "
+                      "Send: turn one of your woven elements into a QR code. It is saved in the app "
                       "and shown on this screen.");
         gfx_text_wrap(40, 122, 13, T_INK, 320,
-                      "Receive: scan a friend's code with the outer camera to add their element to "
+                      "Receive: choose a picture of a friend's QR code to add their element to "
                       "your collection.");
         gfx_text_wrap(40, 170, 12, T_INK_DIM, 320,
                       "Only elements woven from two of the game's own elements can be shared.");
@@ -977,13 +703,13 @@ void share_draw_bottom(void)
         break;
     case ST_SEND_CONFIRM: {
         draw_pick();
-        char line[64];
-        snprintf(line, sizeof(line), "Share %s?", s_game->woven[s_list[s_sel]].name);
+        char line[64*3];
+        snprintf(line, sizeof(line), tr("Share %s?"), s_game->woven[s_list[s_sel]].name);
         draw_question(line, "Its QR code will be saved to", "the SD card and shown above.", "Share");
         break;
     }
     case ST_SENT:
-        snprintf(text, sizeof(text), "%s\n\nAnother player can scan the code on the top screen with Receive.",
+        snprintf(text, sizeof(text), tr("%s\n\nTake a screenshot and send it to a friend."),
                  s_file);
         draw_one_button_dialog(C_DONE, "QR CODE SAVED", text, "Done");
         break;
@@ -996,8 +722,8 @@ void share_draw_bottom(void)
         break;
     case ST_RECV_CONFIRM: {
         ui_mat();
-        char line[64];
-        snprintf(line, sizeof(line), "Add %s?", s_in.name);
+        char line[64*3];
+        snprintf(line, sizeof(line), tr("Add %s?"), s_in.name);
         draw_question(line, "It will join your collection,", "along with its recipe.", "Add");
         break;
     }

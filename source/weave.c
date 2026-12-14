@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "weave.h"
 
 #include <math.h>
@@ -98,7 +99,7 @@ static char s_desc[TEXT_BUF(ELEMENT_DESC_MAX)];
 static int s_cat;
 static uint32_t s_traits;       // the types picked (bit TRAIT_*)
 static int s_sel;               // focused control (prompt: 0/1, form: ROW_*)
-static char s_msg[64];          // validation message
+static char s_msg[64*3];          // validation message
 static float s_msg_t;
 static SpriteCanvas s_canvas;   // big: keep it off the stack
 static int s_tool, s_size = 1, s_swatch;
@@ -168,7 +169,7 @@ bool weave_owns_top(void)
 
 static void message(const char* text)
 {
-    snprintf(s_msg, sizeof(s_msg), "%s", text);
+    snprintf(s_msg, sizeof(s_msg), tr("%s"), text);
     s_msg_t = 2.5f;
     audio_play(SFX_FIZZLE);
 }

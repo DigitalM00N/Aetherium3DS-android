@@ -1,3 +1,4 @@
+#include "lang.h"
 // The Mystic's Shack: see shack.h.
 #include "shack.h"
 
@@ -257,6 +258,16 @@ bool shack_input(u32 down, u32 held, u32 up)
     if (!s_open)
         return false;
     s_t += 1.0f / 60;
+    static unsigned refresh;
+    if (++refresh % 60 == 0 && !s_confirm) {
+        int balance;
+        if (playcoin_read(&balance) && (!s_known || balance != s_coins)) {
+            s_known = true;
+            s_coins = balance;
+            settle();
+            s_say = resting_say();
+        }
+    }
     if (s_gain_t > 0)
         s_gain_t -= 1.0f / 60;
     fx_update(1.0f / 60);
@@ -331,19 +342,19 @@ static const char* mystic_line(char* buf, size_t n)
     case SAY_GREET:
         if (s_for_energy)
             snprintf(buf, n,
-                     "%d Play Coin%s... On the Battlefield, each one is worth %d energy, "
-                     "if you will part with it.",
+                     tr("%d Play Coin%s... On the Battlefield, each one is worth %d energy, "
+                     "if you will part with it."),
                      s_coins, s_coins == 1 ? "" : "s", PLAYCOIN_ENERGY);
         else
             snprintf(buf, n,
-                     "Ahh... I sense %d Play Coin%s in your pocket. Each one becomes %d Aether, "
-                     "if you will part with it.",
+                     tr("Ahh... I sense %d Play Coin%s in your pocket. Each one becomes %d Aether, "
+                     "if you will part with it."),
                      s_coins, s_coins == 1 ? "" : "s", PLAYCOIN_AETHER);
         break;
     case SAY_NO_COINS:
         snprintf(buf, n,
-                 "Your pockets are quiet. Walk with your 3DS and the coins will come: "
-                 "one for every hundred steps.");
+                 "Your pockets are quiet. Come back tomorrow "
+                 "for 10 more Play Coins.");
         break;
     case SAY_FULL:
         if (s_for_energy)
@@ -352,14 +363,14 @@ static const char* mystic_line(char* buf, size_t n)
             snprintf(buf, n, "Your Aether can grow no larger. Spend some, then come back to me.");
         break;
     case SAY_ASK:
-        snprintf(buf, n, "%d coin%s for %d %s. Shall I?", s_amount, s_amount == 1 ? "" : "s", gives(s_amount),
-                 s_for_energy ? "energy" : "Aether");
+        snprintf(buf, n, tr("%d coin%s for %d %s. Shall I?"), s_amount, s_amount == 1 ? "" : "s", gives(s_amount),
+                 tr(s_for_energy ? "energy" : "Aether"));
         break;
     case SAY_DONE:
         if (s_for_energy)
-            snprintf(buf, n, "It is done. %d energy, crackling and ready. Go and fight.", s_last_energy);
+            snprintf(buf, n, tr("It is done. %d energy, crackling and ready. Go and fight."), s_last_energy);
         else
-            snprintf(buf, n, "It is done. %d Aether, drawn fresh from the coins.", s_last_gain);
+            snprintf(buf, n, tr("It is done. %d Aether, drawn fresh from the coins."), s_last_gain);
         break;
     case SAY_FAILED:
         snprintf(buf, n, "The coins slipped through my fingers... Nothing was taken. Try again?");
@@ -374,9 +385,9 @@ static const char* mystic_line(char* buf, size_t n)
 void shack_draw_top(void)
 {
     ui_desk();
-    char note[32];
+    char note[96];
     if (s_known)
-        snprintf(note, sizeof(note), "%d / %d Play Coins", s_coins, PLAYCOIN_MAX);
+        snprintf(note, sizeof(note), tr("%d / %d Play Coins"), s_coins, PLAYCOIN_MAX);
     else
         snprintf(note, sizeof(note), "Play Coins unknown");
     ui_header("MYSTIC'S SHACK", note, s_known ? (float)s_coins / PLAYCOIN_MAX : 0);
@@ -409,13 +420,13 @@ void shack_draw_top(void)
 
     float tx = MYSTIC_X + MYSTIC_W + 14, tw = TOP_CARD_X + TOP_CARD_W - 18 - tx, y = TOP_CARD_Y + 22;
     gfx_text(tx, y, 16, T_INK_RED, TEXT_LEFT, "The Mystic");
-    char line[192];
+    char line[192*3];
     gfx_text_wrap(tx, y + 30, 13, T_INK, tw, mystic_line(line, sizeof(line)));
-    char rate[48];
+    char rate[48*3];
     if (s_for_energy)
-        snprintf(rate, sizeof(rate), "1 Play Coin = %d energy", PLAYCOIN_ENERGY);
+        snprintf(rate, sizeof(rate), tr("1 Play Coin = %d energy"), PLAYCOIN_ENERGY);
     else
-        snprintf(rate, sizeof(rate), "1 Play Coin = %d Aether", PLAYCOIN_AETHER);
+        snprintf(rate, sizeof(rate), tr("1 Play Coin = %d Aether"), PLAYCOIN_AETHER);
     coin(tx + 7, TOP_CARD_Y + TOP_CARD_H - 30, 7);
     gfx_text(tx + 20, TOP_CARD_Y + TOP_CARD_H - 37, 13, T_INK_DIM, TEXT_LEFT, "%s", rate);
 
@@ -470,7 +481,7 @@ void shack_draw_bottom(void)
     ui_button(ID(C_ALL), SK_ALL_X, SK_STEP_Y, SK_ALL_W, SK_STEP_H, "All", 13, s_amount < m ? 0 : UI_DISABLED);
     float mid = (SK_MINUS_X + SK_STEP_W + SK_PLUS_X) / 2.0f;
     char amt[8];
-    snprintf(amt, sizeof(amt), "%d", s_amount);
+    snprintf(amt, sizeof(amt), tr("%d"), s_amount);
     float aw = gfx_text_width(16, amt) + 18;
     coin(mid - aw / 2 + 6, SK_STEP_Y + SK_STEP_H / 2, 6);
     gfx_text(mid - aw / 2 + 18, SK_STEP_Y + 4, 16, m > 0 ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", amt);
@@ -498,9 +509,9 @@ void shack_draw_bottom(void)
         gfx_text(cx, SK_DLG_Y + 26, 13, T_INK_RED, TEXT_CENTER, "Give %d Play Coin%s", s_amount,
                  s_amount == 1 ? "" : "s");
         gfx_text(cx, SK_DLG_Y + 44, 13, T_INK, TEXT_CENTER, "for %d %s?", gives(s_amount),
-                 s_for_energy ? "energy" : "Aether");
+                 tr(s_for_energy ? "energy" : "Aether"));
         gfx_text_wrap(SK_DLG_X + 18, SK_DLG_Y + 66, 11, T_INK_DIM, SK_DLG_W - 36,
-                      "Play Coins are shared by every game. These can't be given back.");
+                      "You get 10 coins daily. Trades are final.");
         ui_button(ID(C_NO), SK_NO_X, SK_YES_Y, SK_YES_W, SK_BTN_H, "Cancel", 13, 0);
         ui_button(ID(C_YES), SK_YES_X, SK_YES_Y, SK_YES_W, SK_BTN_H, "Exchange", 13, UI_FOCUS);
     }

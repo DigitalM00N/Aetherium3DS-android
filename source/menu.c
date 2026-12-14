@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "menu.h"
 
 #include "audio.h"
@@ -9,11 +10,11 @@
 #define PANEL_H 224
 #define BTN_X   70
 #define BTN_W   180
-#define BTN_H   17
+#define BTN_H   16
 #define BTN_Y0  40
-#define BTN_DY  18  // ten rows
+#define BTN_DY  17
 
-typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS, ITEM_OUTLINE } ItemKind;
+typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS, ITEM_OUTLINE, ITEM_LANG } ItemKind;
 
 typedef struct {
     const char* label;
@@ -25,6 +26,7 @@ static const MenuItem MAIN_ITEMS[] = {
     { "Resume", ITEM_ACTION, MENU_RESUME },
     { "Info", ITEM_ACTION, MENU_INFO },
     { "Guestbook", ITEM_ACTION, MENU_GUESTBOOK },
+    { "Language", ITEM_LANG, MENU_NONE },
     { "Music", ITEM_MUSIC, MENU_NONE },
     { "Sounds", ITEM_SOUNDS, MENU_NONE },
     { "Weave prompt", ITEM_WEAVE, MENU_NONE },
@@ -39,7 +41,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    8  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    9  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;
@@ -88,7 +90,7 @@ static int* volume_of(const MenuItem* it)
 // Any step flips a toggle (Weave prompt, Visitors, Icon outline).
 static int* toggle_of(const MenuItem* it)
 {
-    return it->kind == ITEM_WEAVE      ? &s_settings->weave_prompt
+    return it->kind == ITEM_LANG ? &russian : it->kind == ITEM_WEAVE      ? &s_settings->weave_prompt
            : it->kind == ITEM_VISITORS ? &s_settings->visitors
            : it->kind == ITEM_OUTLINE  ? &s_settings->white_outline
                                        : NULL;
@@ -99,6 +101,7 @@ static MenuAction adjust(int i, int delta, bool wrap)
     int* toggle = toggle_of(&items()[i]);
     if (toggle) {
         *toggle = !*toggle;
+        if(toggle==&russian) language_save();
         audio_play(SFX_CLICK);
         return MENU_SETTINGS;
     }
@@ -212,7 +215,7 @@ static void draw_toggle(float y, bool sel, const char* label, bool on, const cha
     gfx_rrect(sx, sy, 30, 12, 6, on ? T_BRASS_DARK : T_WELL_LIP);
     gfx_rrect(sx + 1, sy + 1, 28, 10, 5, on ? T_BRASS : T_WELL);
     gfx_circle(on ? sx + 23 : sx + 7, sy + 6, 5, sel ? T_BRASS_LIGHT : T_PARCH);
-    gfx_text(sx - 6, y + 3, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? on_text : off_text);
+    gfx_text(sx - 6, y + 3, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, "%s", on ? on_text : off_text);
 }
 
 void menu_draw(void)
@@ -234,6 +237,8 @@ void menu_draw(void)
         int* v = volume_of(it);
         if (v) {
             draw_volume(y, sel, it->label, *v);
+        } else if(it->kind==ITEM_LANG){
+            draw_toggle(y,sel,it->label,russian,"Русский","English");
         } else if (toggle_of(it)) {
             bool outline = it->kind == ITEM_OUTLINE;
             draw_toggle(y, sel, it->label, *toggle_of(it), outline ? "White" : "On", outline ? "Dark" : "Off");

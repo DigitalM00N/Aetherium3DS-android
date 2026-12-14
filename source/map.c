@@ -1,3 +1,4 @@
+#include "lang.h"
 // The Map: see map.h.
 #include "map.h"
 
@@ -158,6 +159,9 @@ MapAction map_input(u32 down)
     if (!s_open)
         return MAP_NONE;
     s_t += 1.0f / 60;
+    static unsigned refresh;
+    if (++refresh % 60 == 0 && place_unlocked(s_game, PLACE_SHACK))
+        s_coins_known = playcoin_read(&s_coins);
     if (s_reveal != PLACE_NONE) {  // no input until the fog has gone
         s_rt += 1.0f / 60;
         if (s_rt >= MP_REVEAL_TIME) {
@@ -200,7 +204,7 @@ static void stat(int i, const char* label, const char* fmt, ...)
     char value[32];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(value, sizeof(value), fmt, ap);
+    vsnprintf(value, sizeof(value), tr(fmt), ap);
     va_end(ap);
     float x = MP_TX + (i % 2) * (MP_STAT_COL + 8), y = MP_STAT_Y + (i / 2) * MP_STAT_DY;
     float r = x + MP_STAT_COL - 8;
@@ -267,9 +271,9 @@ static void place_stats(PlaceId p)
 void map_draw_top(void)
 {
     ui_desk();
-    char note[32];
+    char note[96];
     int found = places_unlocked(s_game), shown = places_shown(s_game);
-    snprintf(note, sizeof(note), "%d of %d places found", found, shown);
+    snprintf(note, sizeof(note), tr("%d of %d places found"), found, shown);
     ui_header("MAP", note, (float)found / shown);
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);

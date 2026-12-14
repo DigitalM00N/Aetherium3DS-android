@@ -1,3 +1,4 @@
+#include "lang.h"
 // Guestbook: see guestbook.h.
 #include "guestbook.h"
 
@@ -127,8 +128,8 @@ static int chain_of(int visitor)
 void guestbook_draw_top(void)
 {
     ui_desk();
-    char note[32];
-    snprintf(note, sizeof(note), "%d of %d helped", met_count(), VISITOR_COUNT);
+    char note[96];
+    snprintf(note, sizeof(note), tr("%d of %d helped"), met_count(), VISITOR_COUNT);
     ui_header("GUESTBOOK", note, (float)met_count() / VISITOR_COUNT);
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
 
@@ -145,8 +146,8 @@ void guestbook_draw_top(void)
     if (!known) {
         gfx_text(tx, y, 16, T_INK_DIM, TEXT_LEFT, "???");
         gfx_text_wrap(tx, y + 30, 13, T_INK, tw, "Not met yet.");
-        char line[96];
-        snprintf(line, sizeof(line), "Discover the %s and they may come to visit.", element_name(vi->job));
+        char line[96*3];
+        snprintf(line, sizeof(line), tr("Discover the %s and they may come to visit."), element_name(vi->job));
         gfx_text_wrap(tx, y + 50, 13, T_INK_DIM, tw, line);
     } else {
         gfx_text(tx, y, 16, T_INK_RED, TEXT_LEFT, "%s", vi->name);

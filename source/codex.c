@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "codex.h"
 
 #include <ctype.h>
@@ -16,8 +17,8 @@ static int name_cmp(const GameState* g, ElementId a, ElementId b)
 {
     const char* x = game_element_name(g, a);
     const char* y = game_element_name(g, b);
-    for (; *x && *y; x++, y++) {
-        int d = tolower((unsigned char)*x) - tolower((unsigned char)*y);
+    while (*x && *y) {
+        int d = (int)folded(&x) - (int)folded(&y);
         if (d)
             return d;
     }

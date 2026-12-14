@@ -13,9 +13,9 @@ const PlaceInfo g_places[PLACE_COUNT] = {
     },
     [PLACE_SHACK] = {
         "The Mystic's Shack",
-        "A hooded Mystic trades the Play Coins your 3DS earns as you walk for Aether: 5 Aether "
+        "You earn 10 Play Coins daily. The Mystic offers 5 Aether "
         "for each coin.",
-        "\"Every step leaves a little magic behind. I only gather it.\"",
+        "\"Each new day brings a little magic.\"",
         "Make 10 discoveries to find the path to the Shack.",
         213, 43, 40, 37, 233, 88,
     },

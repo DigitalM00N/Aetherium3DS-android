@@ -9,3 +9,19 @@ __pycache__/
 *.cia
 stable-base/
 .mcp.json
+
+# Android build output, signing keys and local saves
+/romfs/sprites
+*.apk
+*.idsig
+*.p12
+*.jks
+*.keystore
+*.pem
+/local.properties
+/save.dat*
+/coins.dat*
+/language
+/language.tmp
+/woven/
+/Shared/

@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "play.h"
 
 #include <math.h>
@@ -91,7 +92,7 @@ void play_spell_status(int energy, bool can_cast, const char* why)
 {
     s_energy = energy;
     s_can_cast = can_cast;
-    snprintf(s_cant_cast, sizeof(s_cant_cast), "%s", why ? why : "");
+    snprintf(s_cant_cast, sizeof(s_cant_cast), tr("%s"), why ? why : "");
 }
 
 bool play_take_spell(SpellRequest* out)
@@ -365,8 +366,8 @@ static bool can_take(ElementId e)
 {
     if (game_can_afford(s_game, e))
         return true;
-    char msg[64];
-    snprintf(msg, sizeof(msg), "Not enough Aether: %s costs %d.", element_name(e), game_element_cost(s_game, e));
+    char msg[64*3];
+    snprintf(msg, sizeof(msg), tr("Not enough Aether: %s costs %d."), element_name(e), game_element_cost(s_game, e));
     ui_top_toast("%s", msg);
     palpage_message(msg);
     audio_play(SFX_FIZZLE);
@@ -411,7 +412,7 @@ static void resolve_drop(void)
     float cx = d.x + ICON_SIZE / 2, cy = d.y + ICON_SIZE / 2;
     float px = d.x + d.off_x, py = d.y + d.off_y;  // the pointer
     const char* name = element_name(d.el);
-    char msg[64];
+    char msg[64*3];
 
     if (!d.moved) {
         if (d.from_ws) {  // a tap on an item: put it back (on top)
@@ -455,7 +456,7 @@ static void resolve_drop(void)
         palette_assign(s_palette, slot, d.el);
         s_palette_dirty = true;
         audio_play(SFX_DROP);
-        snprintf(msg, sizeof(msg), "%s is in slot %d.", name, slot + 1);
+        snprintf(msg, sizeof(msg), tr("%s is in slot %d."), name, slot + 1);
         palpage_message(msg);
         return;
     }
@@ -476,7 +477,7 @@ static void resolve_drop(void)
             if (!d.from_ws)
                 game_buy(s_game, d.el);
             if (d.from_page) {
-                snprintf(msg, sizeof(msg), "Added %s to the workspace.", name);
+                snprintf(msg, sizeof(msg), tr("Added %s to the workspace."), name);
                 palpage_message(msg);
             }
         }
@@ -514,7 +515,7 @@ static void resolve_drop(void)
             s_fizzles++;
         }
         if (d.from_page && !s_spell_mode) {
-            snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, element_name(target.el));
+            snprintf(msg, sizeof(msg), tr("%s and %s don't combine."), name, element_name(target.el));
             palpage_message(msg);
         }
         // Bounce the dropped item off to the side of the target so both stay visible.
@@ -541,7 +542,7 @@ static void resolve_drop(void)
     if (i >= 0)
         s_ws.items[i].pop = 1.0f;
     if (d.from_page) {
-        snprintf(msg, sizeof(msg), "%s%s!", outcome == COMBINE_NEW ? "New: " : "Made ", element_name(result));
+        snprintf(msg, sizeof(msg), tr("%s%s!"), tr(outcome == COMBINE_NEW ? "New: " : "Made "), element_name(result));
         palpage_message(msg);
     }
     u32 color = g_categories[element_info(result)->category].color;
@@ -660,8 +661,8 @@ void play_draw(void)
     if (s_spell_mode) {  // the Hint button's place shows the energy
         ui_energy(HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, s_energy, BATTLE_ENERGY_MAX);
     } else if (hints > 0 || !s_hints || !hints_for_sale(s_hints, s_game)) {
-        char hint_label[24];
-        snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
+        char hint_label[24*3];
+        snprintf(hint_label, sizeof(hint_label), tr("Hint: %d"), hints);
         ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
                   hints > 0 ? UI_ACCENT : UI_DISABLED);
     } else {  // none left: a hint is for sale

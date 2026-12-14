@@ -1,3 +1,5 @@
+#include "lang.h"
+#include "playcoin.h"
 // Aetherium3DS - main loop.
 // Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
@@ -54,7 +56,7 @@
 #ifdef HWTEST
 #define SAVE_PATH     HWT_SAVE_DIR "/save.dat"  // test builds keep their own save
 #else
-#define SAVE_PATH     "sdmc:/3ds/Aetherium3DS/save.dat"
+#define SAVE_PATH "./save.dat"
 #endif
 #define FADE_TIME     0.35f
 #define VISITOR_TIP_DELAY 3.0f  // the visitor tip waits for them to walk in
@@ -80,7 +82,7 @@ static bool s_hints_dirty;
 static bool s_settings_dirty;
 static float s_since_save;
 static bool s_save_warned;
-static aptHookCookie s_apt_hook;
+
 static bool s_had_save;
 static Scene s_scene = SCENE_TITLE;
 static TutorialState s_tut;
@@ -143,14 +145,6 @@ static void save_if_needed(void)
         save_now();
 }
 
-static void on_apt_event(APT_HookType hook, void* param)
-{
-    (void)param;
-    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT)
-        save_if_needed();
-    HWT(if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) hwtSuspend(true);)
-    HWT(if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) hwtSuspend(false);)
-}
 
 // --- Game lifecycle ---------------------------------------------------------------------
 // Puts woven element i's sprite (from the SD card, or a stand-in gem) into the icon texture.
@@ -533,7 +527,7 @@ static void check_new_places(void)
     if (s_places_seen >= 0)
         for (int p = 0; p < PLACE_COUNT; p++)
             if ((bits & ~s_places_seen) & (1 << p) && p != PLACE_BATTLEFIELD)  // its reveal says so
-                ui_top_toast("A new place on your map: %s!", g_places[p].name);
+                ui_top_toast("A new place on your map: %s!", tr(g_places[p].name));
     s_places_seen = bits;
 }
 
@@ -571,44 +565,19 @@ static void on_visitor_event(VisitorEvent ev)
 static void hwtest_fields(char* out, size_t n)
 {
     snprintf(out, n,
-             "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\nmarket=%d,%d\nreveal=%d,%d\n"
-             "battle=%d,%d,%d,%d,%d\n",
+             tr("scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\nmarket=%d,%d\nreveal=%d,%d\n"
+             "battle=%d,%d,%d,%d,%d\n"),
              s_scene == SCENE_TITLE ? "title" : "game", s_game.count, s_game.aether, s_game.woven_count, map_is_open(),
              market_left(&s_market), s_game.places.sold, reveal_phase(), s_game.places.revealed, battle_ui_is_open(),
              s_battle.energy, (int)s_battle.creature, s_battle.hp, s_battle.beaten);
 }
 #endif
 
-static int fatal(const char* msg)
-{
-    consoleInit(GFX_TOP, NULL);
-    printf("Aetherium: %s\nPress START to quit.\n", msg);
-    while (aptMainLoop()) {
-        hidScanInput();
-        if (hidKeysDown() & KEY_START)
-            break;
-        gspWaitForVBlank();
-    }
-    return 1;
-}
-
-int main(void)
-{
-    HWT(hwtest_init(hwtest_fields);)
-    romfsInit();
-    gfxInitDefault();
-    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(8192);  // the themed screens draw many small shapes
-    C2D_Prepare();
-
-    HWT(hwtStart();)
-    C3D_RenderTarget* top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
-    C3D_RenderTarget* bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-
-    int rc = 0;
-    if (!gfx_init() || gfx_icon_count() != ELEMENT_COUNT) {
-        rc = fatal("icon sheet missing or out of date.");
-    } else {
+enum {top=0,bottom=1};
+void suspend_game(void){ save_if_needed(); }
+void launch(void){language_init();gfx_init();
+        int coins;
+        playcoin_read(&coins);
         elements_bind_woven(s_game.woven, &s_game.woven_count);  // names etc. of woven elements
         audio_init();
         ui_init();
@@ -617,12 +586,9 @@ int main(void)
         start_game();
         title_init(&s_game, s_had_save);
         audio_music_start();
-        aptHook(&s_apt_hook, on_apt_event, NULL);
-
-        bool quit = false;
-        while (!quit && aptMainLoop()) {
-            HWT(if (!hwtFrame()) break;)
-            hidScanInput();
+ }
+bool tick(void){
+ bool quit=false;
             u32 down = hidKeysDown(), held = hidKeysHeld(), up = hidKeysUp();
             bool paused = false;
             bool in_game = s_scene == SCENE_GAME;
@@ -702,9 +668,9 @@ int main(void)
                     ElementId added;
                     switch (palpage_input(down, held, up, &added)) {
                     case PALPAGE_ADD: {  // A: put it on the workspace, stay on the page
-                        char msg[64];
+                        char msg[64*3];
                         if (play_place_element(added)) {  // else it has said why not
-                            snprintf(msg, sizeof(msg), "Added %s to the workspace.", element_name(added));
+                            snprintf(msg, sizeof(msg), tr("Added %s to the workspace."), element_name(added));
                             palpage_message(msg);
                         }
                         break;
@@ -789,7 +755,7 @@ int main(void)
             reveal_shake(&shake_x, &shake_y);
             ui_update(FRAME_DT);
 
-            C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+
             HWT(hwtShotPoint();)
             gfx_begin_frame();
 
@@ -854,22 +820,6 @@ int main(void)
             if (fade > 0)
                 gfx_rect(-8, -8, BOTTOM_W + 16, SCREEN_H + 16, veil);
 
-            C3D_FrameEnd(0);
-            HWT(hwtFrameDone();)
-        }
-
-        HWT(hwtLeaving();)
-        share_close();  // stops the camera
-        save_if_needed();
-        aptUnhook(&s_apt_hook);
-        audio_exit();
-    }
-
-    gfx_exit();
-    C2D_Fini();
-    C3D_Fini();
-    gfxExit();
-    romfsExit();
-    HWT(hwtExit();)
-    return rc;
+if(quit) save_if_needed();
+return !quit;
 }

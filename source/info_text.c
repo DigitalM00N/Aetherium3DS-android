@@ -78,9 +78,9 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "Buying the ingredients for a discovery never loses money, because the discovery pays "
           "its price back." },
         { "The Mystic's Shack",
-          "The Mystic's Shack, on the Map, trades your 3DS's Play Coins for Aether: 5 Aether "
-          "for each coin. Your 3DS earns a coin for every 100 steps you walk with it, up to 300.\n\n"
-          "Choose how many to give, then confirm. Play Coins are shared with every game, and "
+          "The Mystic's Shack, on the Map, trades Play Coins for Aether: 5 Aether "
+          "for each coin. You get 10 coins daily, even on days away. You can hold 300.\n\n"
+          "Choose how many to give, then confirm. Any "
           "coins you give can't be taken back. Once the Battlefield appears, he trades them for "
           "its energy too." },
     } },

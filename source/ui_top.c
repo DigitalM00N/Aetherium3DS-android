@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "ui_top.h"
 
 #include <math.h>
@@ -21,7 +22,7 @@ static int s_gain;     // Aether just earned (or spent, < 0), shown beside the c
 static float s_gain_t;
 static int s_last_aether;  // the amount last frame: any change shows as a gain or a spend
 #define GAIN_TIME 1.4f
-static char s_toast[96];
+static char s_toast[96*3];
 static float s_toast_t;
 
 void ui_top_init(const GameState* g, const HintState* h)
@@ -39,7 +40,7 @@ void ui_top_toast(const char* fmt, ...)
 {
     va_list args;
     va_start(args, fmt);
-    vsnprintf(s_toast, sizeof(s_toast), fmt, args);
+    vsnprintf(s_toast, sizeof(s_toast), tr(fmt), args);
     va_end(args);
     s_toast_t = TOAST_TIME;
 }
@@ -226,8 +227,8 @@ static void draw_result(void)
 
 void ui_top_draw_header(void)
 {
-    char note[32];
-    snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    char note[96];
+    snprintf(note, sizeof(note), tr("%d / %d discovered"), s_game->count, ELEMENT_COUNT);
     ui_top_draw_header_as("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
 }
 

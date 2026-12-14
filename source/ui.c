@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "ui.h"
 
 #include <math.h>
@@ -161,7 +162,7 @@ void ui_text_shadow(float x, float y, float size, u32 color, int align, const ch
     char buf[160];
     va_list args;
     va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
+    vsnprintf(buf, sizeof(buf), tr(fmt), args);
     va_end(args);
     gfx_text(x + 1, y + 1, size, with_alpha(T_TEXT_SHADOW, ((color >> 24) & 0xFF) / 255.0f), align, "%s", buf);
     gfx_text(x, y, size, color, align, "%s", buf);
@@ -226,7 +227,7 @@ static void gem(float cx, float cy, float w, float h)
 float ui_price(float x, float y, int cost, bool afford)
 {
     char buf[8];
-    snprintf(buf, sizeof(buf), "%d", cost);
+    snprintf(buf, sizeof(buf), tr("%d"), cost);
     float w = gfx_text_width(PRICE_TEXT, buf) + 12;
     float x0 = (int)(x - w);
     gfx_rrect(x0, y, w, PRICE_H, 3, T_PRICE_BG);
@@ -283,7 +284,7 @@ static void aether_gem(float cx, float cy, float flash)
 void ui_aether(float x, float y, int amount, float flash, int gain, float fade)
 {
     char buf[16];
-    snprintf(buf, sizeof(buf), "%d", amount);
+    snprintf(buf, sizeof(buf), tr("%d"), amount);
     float tw = gfx_text_width(14, buf), w = 9 + 4 + tw;
     float x0 = (int)(x - w / 2);
     aether_gem(x0 + 4, y + 7, flash);
@@ -334,7 +335,7 @@ float ui_chip(float x, float y, int category)
 {
     const CategoryInfo* cat = &g_categories[category];
     char buf[32];
-    snprintf(buf, sizeof(buf), "%s", cat->name);
+    snprintf(buf, sizeof(buf), tr("%s"), cat->name);
     float w = (int)gfx_text_width(11, buf) + 13;
     gfx_rrect(x, y, w, 13, 6, rgb24_mix(cat->color, T_RGB_CHIP_EDGE, 0.5f, 255));
     gfx_rrect(x + 1, y + 1, w - 2, 11, 5, rgb24_mix(cat->color, T_RGB_CHIP_FILL, 0.25f, 255));

@@ -6,7 +6,7 @@
 #include "ui.h"
 
 #ifndef APP_VERSION
-#define APP_VERSION "dev"
+#define APP_VERSION "1.2.1"
 #endif
 
 #define TAU 6.2831853f

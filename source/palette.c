@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "palette.h"
 
 #include <ctype.h>
@@ -60,13 +61,15 @@ bool palette_name_matches(const char* name, const char* query)
 {
     if (!query || !*query)
         return true;
-    size_t n = strlen(name), q = strlen(query);
-    for (size_t i = 0; i + q <= n; i++) {
-        size_t k = 0;
-        while (k < q && tolower((unsigned char)name[i + k]) == tolower((unsigned char)query[k]))
-            k++;
-        if (k == q)
-            return true;
+    while (*name) {
+        const char *x=name,*y=query;
+        while (*x && *y) {
+            const char *next=y;
+            if (folded(&x)!=folded(&next)) break;
+            y=next;
+        }
+        if (!*y) return true;
+        folded(&name);
     }
     return false;
 }

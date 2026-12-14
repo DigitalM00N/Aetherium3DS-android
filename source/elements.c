@@ -1,3 +1,4 @@
+#include "lang.h"
 #include "elements.h"
 
 #include <stdio.h>
@@ -27,7 +28,7 @@ const char* element_key(ElementId e)
         return "-";
     int i = woven_index(e);
     if (!s_woven_keys[i][0])
-        snprintf(s_woven_keys[i], sizeof(s_woven_keys[i]), "~%d", i);
+        snprintf(s_woven_keys[i], sizeof(s_woven_keys[i]), tr("~%d"), i);
     return s_woven_keys[i];
 }
 
@@ -54,7 +55,7 @@ const ElementInfo* element_info(ElementId e)
 const char* element_name(ElementId e)
 {
     const ElementInfo* info = element_info(e);
-    return info ? info->name : "?";
+    return info ? tr(info->name) : "?";
 }
 
 int element_recipe_index(ElementId a, ElementId b)

@@ -1,3 +1,4 @@
+#include "lang.h"
 // The Market's screens: see market_ui.h.
 #include "market_ui.h"
 
@@ -187,17 +188,17 @@ static void time_left(char* buf, size_t n)
 {
     long long m = (market_ms_to_tomorrow() + 59999) / 60000;  // minutes, rounded up
     if (m >= 60)
-        snprintf(buf, n, "%dh %dm", (int)(m / 60), (int)(m % 60));
+        snprintf(buf, n, tr("%dh %dm"), (int)(m / 60), (int)(m % 60));
     else
-        snprintf(buf, n, "%dm", (int)m);
+        snprintf(buf, n, tr("%dm"), (int)m);
 }
 
 void market_ui_draw_top(void)
 {
     ui_desk();
-    char left[16], note[40];
+    char left[24], note[96];
     time_left(left, sizeof(left));
-    snprintf(note, sizeof(note), "New demand in %s", left);
+    snprintf(note, sizeof(note), tr("New demand in %s"), left);
     float day = 1 - (float)market_ms_to_tomorrow() / MARKET_DAY_MS;
     ui_header("MARKET", note, day);
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
@@ -283,11 +284,11 @@ void market_ui_draw_bottom(void)
 
     MarketRefresh r = market_can_refresh(s_market, s_game, market_today());
     ui_button(ID(C_CLOSE), MK_CLOSE_X, MK_BTN_Y, MK_BTN_W, MK_BTN_H, "Close", 13, 0);
-    char label[24];
+    char label[24*3];
     if (r == REFRESH_USED)
         snprintf(label, sizeof(label), "Refreshed today");
     else
-        snprintf(label, sizeof(label), "Refresh: %d", MARKET_REFRESH_COST);
+        snprintf(label, sizeof(label), tr("Refresh: %d"), MARKET_REFRESH_COST);
     ui_button(ID(C_REFRESH), MK_REFRESH_X, MK_BTN_Y, MK_BTN_W, MK_BTN_H, label, 13, r == REFRESH_OK ? 0 : UI_DISABLED);
     fx_draw();
 
