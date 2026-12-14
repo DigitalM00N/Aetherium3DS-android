@@ -6,6 +6,13 @@ This is an unofficial Android port of [Aetherium3DS by deathbygin](https://githu
 
 **Version 1.2.1** runs in portrait mode on Android 7.0 or later. The APK includes ARM64, ARMv7 and x86-64 builds.
 
+## Screenshots
+
+<p align="center">
+  <img src="media/android-title.png" width="46%" alt="Aetherium title screen with the four starting elements and the Begin button">
+  <img src="media/android-discovery.png" width="46%" alt="Steam discovered by combining Water and Fire, with a tutorial on earning Aether">
+</p>
+
 ## Play
 
 Tap **Begin**, then drag Fire from the bottom toolbar onto the green workspace. Drop Water on top of it to discover Steam. The upper screen shows the recipe and description.
